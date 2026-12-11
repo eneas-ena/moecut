@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
 <title>MoeCut · Editor de vídeo</title>
-<script src="porteiro.js" data-app="MoeCut" data-versao="1.0.0" data-aprovacao="moecut"></script>
+<script src="porteiro.js" data-app="MoeCut" data-versao="1.1.0" data-aprovacao="moecut"></script>
 <style>
 :root{--ouro:#E0B53A;--ouro-esc:#B88F1C;--verm:#E5484D;--verde:#30A46C;--raio:12px;
   --sab:env(safe-area-inset-bottom,0px);--sat:env(safe-area-inset-top,0px);
@@ -61,6 +61,7 @@ svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke
 #visorArea{flex:1;min-height:150px;display:flex;align-items:center;justify-content:center;padding:4px 10px;position:relative;touch-action:none}
 #visor{background:var(--visor);border-radius:4px;max-width:100%;max-height:100%;box-shadow:0 0 0 1px var(--linha)}
 #visorDica{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:rgba(0,0,0,.65);color:#fff;font-size:12px;padding:5px 10px;border-radius:8px;pointer-events:none;white-space:nowrap}
+#otimiz{position:absolute;right:14px;bottom:10px;background:rgba(0,0,0,.65);color:#fff;font-size:11px;padding:4px 9px;border-radius:8px;pointer-events:none}
 #controles{display:flex;align-items:center;gap:6px;padding:2px 10px}
 #tc{font-variant-numeric:tabular-nums;font-size:13px;color:var(--suave);flex:1}
 #tc b{color:var(--texto);font-weight:600}
@@ -183,7 +184,7 @@ textarea.txt{width:100%;min-height:76px;border-radius:12px;border:1px solid var(
     <button class="ico" id="bTema2" title="Claro / escuro"></button>
     <button class="btn" id="bExportar"><span data-i="share"></span>Exportar</button>
   </div>
-  <div id="visorArea"><canvas id="visor" width="540" height="960"></canvas><div id="visorDica" hidden></div></div>
+  <div id="visorArea"><canvas id="visor" width="540" height="960"></canvas><div id="visorDica" hidden></div><div id="otimiz" hidden></div></div>
   <div id="controles">
     <div id="tc"><b>0:00.0</b> / 0:00.0</div>
     <button id="bPlay" title="Tocar / pausar"></button>
@@ -558,16 +559,65 @@ async function importar(arquivos, comoMusica = false) {
       const m = { id: uid(), nome: f.name || 'mídia', criado: Date.now(), blob: f, ...info };
       await DB.put('midias', m);
       M.set(m.id, m); P.midias.push(m.id); novos.push(m);
+      enfileirarProxy(m);
     } catch (e) { console.error(e); avisar(`Não consegui abrir “${f.name}”.`, 4000); }
   }
   carregando(null);
   return novos;
 }
+/* ---------- cópias leves (proxy) para editar sem travar ----------
+   Vídeos do iPhone (4K, HEVC, HDR) pesam muito para a prévia. Ao importar,
+   o MoeCut cria em segundo plano uma cópia de 540p só para a edição;
+   a exportação continua usando o vídeo original, na qualidade total. */
+const filaProxy = []; let fazendoProxy = false;
+function precisaProxy(m) { return m && m.tipo === 'video' && !m.proxy && !m.semProxy && Math.min(m.w || 0, m.h || 0) > 600; }
+function enfileirarProxy(m) { if (precisaProxy(m) && !filaProxy.includes(m)) { filaProxy.push(m); rodarProxies(); } }
+async function rodarProxies() {
+  if (fazendoProxy) return; fazendoProxy = true;
+  while (filaProxy.length) {
+    const m = filaProxy[0];
+    try { await gerarProxy(m, p => statusProxy(p)); }
+    catch (e) { console.warn('proxy falhou', e); m.semProxy = true; try { await DB.put('midias', semCache(m)); } catch {} }
+    filaProxy.shift();
+  }
+  fazendoProxy = false; statusProxy(null);
+}
+function statusProxy(p) {
+  const el = $('#otimiz'); if (!el) return;
+  if (p == null || !P) { el.hidden = true; return; }
+  const total = filaProxy.length; el.hidden = false;
+  el.textContent = `Otimizando para editar${total > 1 ? ` (${total})` : ''}… ${Math.round(p * 100)}%`;
+}
+function semCache(m) { const o = {}; for (const k in m) if (!['el', 'url', 'purl', 'bmp', '_bmpP', 'turls'].includes(k)) o[k] = m[k]; return o; }
+async function gerarProxy(m, prog) {
+  const aac = await MB.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: 48000, bitrate: 128000 }).catch(() => false);
+  const target = new MB.BufferTarget();
+  const output = new MB.Output({ format: aac ? new MB.Mp4OutputFormat({ fastStart: 'in-memory' }) : new MB.MovOutputFormat({ fastStart: 'in-memory' }), target });
+  const input = new MB.Input({ source: new MB.BlobSource(m.blob), formats: MB.ALL_FORMATS });
+  const curto = 540, vOpc = { codec: 'avc', bitrate: 1_400_000, forceTranscode: true };
+  if (m.w <= m.h) vOpc.width = curto; else vOpc.height = curto;
+  const conv = await MB.Conversion.init({ input, output, video: vOpc, audio: aac ? { codec: 'aac', bitrate: 128000 } : { codec: 'pcm-s16' } });
+  if (!conv.isValid) throw new Error('conversão inválida');
+  conv.onProgress = p => prog(p);
+  await conv.execute();
+  m.proxy = new Blob([target.buffer], { type: aac ? 'video/mp4' : 'video/quicktime' });
+  await DB.put('midias', semCache(m));
+  if (!M.has(m.id)) return;
+  // troca a prévia para a cópia leve, sem perder a posição nem o som
+  m.purl = URL.createObjectURL(m.proxy);
+  if (m.el) { const tAtual = m.el.currentTime; m.el.src = m.purl; m.el.addEventListener('loadedmetadata', () => { m.el.currentTime = tAtual; agendarQuadro(); }, { once: true }); }
+}
 async function carregarMidia(id) {
   if (M.has(id)) return M.get(id);
   const m = await DB.get('midias', id); if (!m) return null; M.set(id, m); return m;
 }
-function urlDe(m) { if (!m.url) m.url = URL.createObjectURL(m.blob); return m.url; }
+function urlDe(m) { if (m.proxy) { if (!m.purl) m.purl = URL.createObjectURL(m.proxy); return m.purl; } if (!m.url) m.url = URL.createObjectURL(m.blob); return m.url; }
+// miniaturas como endereços curtos (blob:) em vez de dados repetidos — a linha do tempo fica bem mais leve
+function miniDe(m, i) {
+  if (!m.turls) m.turls = [];
+  if (!m.turls[i]) { const d = m.thumbs[i], b = atob(d.split(',')[1]), u = new Uint8Array(b.length); for (let k = 0; k < b.length; k++) u[k] = b.charCodeAt(k); m.turls[i] = URL.createObjectURL(new Blob([u], { type: 'image/jpeg' })); }
+  return m.turls[i];
+}
 async function bitmapDe(m) {
   if (m.bmp) return m.bmp; if (m._bmpP) return m._bmpP;
   m._bmpP = (async () => {
@@ -616,7 +666,7 @@ function tamanhoVisor() {
   const F = FORMATOS[P.formato], area = $('#visorArea'), aw = area.clientWidth - 20, ah = area.clientHeight - 8;
   const s = Math.min(aw / F.w, ah / F.h), cw = Math.max(40, Math.floor(F.w * s)), ch = Math.max(40, Math.floor(F.h * s));
   visor.style.width = cw + 'px'; visor.style.height = ch + 'px';
-  const dpr = Math.min(2, window.devicePixelRatio || 1), lim = 1100;
+  const dpr = Math.min(2, window.devicePixelRatio || 1), lim = 720;
   let W = Math.round(cw * dpr), H = Math.round(ch * dpr); const k = Math.min(1, lim / Math.max(W, H)); W = Math.round(W * k); H = Math.round(H * k);
   if (visor.width !== W || visor.height !== H) { visor.width = W; visor.height = H; }
   agendarQuadro();
@@ -698,6 +748,7 @@ $('#bPlay').onclick = () => tocando ? pausar() : tocar();
    Linha do tempo
    ===================================================================== */
 const tl = $('#tl'), tlIn = $('#tlIn');
+let pedidoTL = 0; function agendarTL() { if (pedidoTL) return; pedidoTL = requestAnimationFrame(() => { pedidoTL = 0; desenharTL(); }); }
 let rolagemEsperada = -1;
 function rolarPara(tt) { const x = Math.round(tt * pps); rolagemEsperada = x; tl.scrollLeft = x; }
 tl.addEventListener('scroll', () => {
@@ -727,7 +778,7 @@ function desenharTL() {
       const tw = Math.max(20, altV * (m.w / m.h || 1.77)), n = Math.min(80, Math.ceil(w / tw));
       for (let k = 0; k < n; k++) {
         let idx = 0; if (c.tipo === 'video') { const st = c.in + ((k + 0.5) * tw / pps) * c.vel; idx = clamp(Math.floor(st / m.dur * m.thumbs.length), 0, m.thumbs.length - 1); }
-        tiras += `<img src="${m.thumbs[idx]}" style="width:${tw}px">`;
+        tiras += `<img src="${miniDe(m, idx)}" style="width:${tw}px" decoding="async">`;
       }
     }
     const rot = [];
@@ -821,7 +872,7 @@ function moverAparar(e) {
     else { let di = clamp(ds, -O.in, O.d - 0.3); di = Math.max(di, -O.s); o.in = O.in + di; o.s = O.s + di; o.d = O.d - di; }
     t = g.alca === 'd' ? o.s + o.d - 0.001 : o.s;
   }
-  desenharTL(); agendarQuadro();
+  agendarTL(); agendarQuadro();
   $('#visorDica').hidden = false; $('#visorDica').textContent = 'Duração: ' + fmt(g.it.tipo === 'clip' ? o._d : o.d);
 }
 function fimAparar(g) { $('#visorDica').hidden = true; if (g.movido) gravar('Aparar'); }
@@ -880,7 +931,7 @@ tl.addEventListener('touchstart', e => {
 tl.addEventListener('touchmove', e => {
   if (!pinca || e.touches.length < 2) return; e.preventDefault();
   const [a, b] = e.touches, d = Math.abs(a.clientX - b.clientX) || 1;
-  pps = clamp(pinca.pps0 * d / pinca.d0, 4, 600); t = pinca.t0; desenharTL();
+  pps = clamp(pinca.pps0 * d / pinca.d0, 4, 600); t = pinca.t0; agendarTL();
 }, { passive: false });
 tl.addEventListener('touchend', e => { if (pinca && e.touches.length < 2) { pinca = null; gravarLS('moecut.pps', pps); } });
 // no computador: Ctrl + roda do mouse
@@ -979,7 +1030,8 @@ function ferramentas() {
 
 /* ---------- ações ---------- */
 function escolherMidia() { desbloquear(); $('#arqMidia').value = ''; $('#arqMidia').click(); }
-function escolherMusica() { desbloquear(); $('#arqMusica').value = ''; $('#arqMusica').click(); }
+function escolherMusica() { desbloquear(); painelBiblioteca(); }
+function musicaDoAparelho() { $('#arqMusica').value = ''; $('#arqMusica').click(); }
 $('#arqMidia').onchange = async e => {
   const fs = [...e.target.files]; if (!fs.length) return;
   for (let k = 0; k < 50 && !P; k++) await espera(100);
@@ -995,14 +1047,66 @@ $('#arqMidia').onchange = async e => {
   gravar('Adicionar mídia'); desenharTL(); ferramentas(); agendarQuadro();
   avisar(novos.length > 1 ? `${novos.length} itens adicionados` : 'Adicionado');
 };
-$('#arqMusica').onchange = async e => {
-  const fs = [...e.target.files]; if (!fs.length) return;
+$('#arqMusica').onchange = e => { const fs = [...e.target.files]; if (fs.length) adicionarMusica(fs); };
+async function adicionarMusica(fs) {
+  fecharFolha();
   const [m] = await importar(fs, true); if (!m) return;
   const s = P.clips.length ? (clipEm(t) >= 0 ? t : 0) : 0;
   const mu = { id: uid(), midia: m.id, s, in: 0, d: Math.max(0.5, Math.min(m.dur, Math.max(durTotal - s, 1))), vol: 0.8, fi: 0, fo: 1.5 };
   P.musicas.push(mu); if (actx) ligarSom(audioDe(m));
   gravar('Música'); selecionar('musica', mu.id); avisar('Música adicionada. Puxe as bordas para ajustar.');
-};
+}
+
+/* ---------- Biblioteca de músicas do próprio app ----------
+   O MoeCut lista sozinho os arquivos de áudio da pasta "musicas" do repositório.
+   Para incluir uma música nova, basta enviar o arquivo para essa pasta no GitHub. */
+const REPO_API = 'https://api.github.com/repos/eneas-ena/moecut/contents/musicas';
+const EXT_AUDIO = /\.(mp3|m4a|aac|wav|ogg)$/i;
+async function listarBiblioteca() {
+  const cache = lerLS('moecut.biblio', null);
+  if (cache && Date.now() - cache.quando < 30 * 60 * 1000) return cache.lista;
+  let lista = null;
+  try {
+    const r = await fetch(REPO_API, { headers: { Accept: 'application/vnd.github+json' } });
+    if (r.ok) lista = (await r.json()).filter(x => x.type === 'file' && EXT_AUDIO.test(x.name)).map(x => ({ arquivo: x.name, kb: Math.round(x.size / 1024) }));
+  } catch {}
+  if (!lista) { try { const r = await fetch('musicas/lista.json', { cache: 'no-store' }); if (r.ok) lista = await r.json(); } catch {} }
+  if (!lista && cache) return cache.lista;
+  lista = lista || [];
+  gravarLS('moecut.biblio', { quando: Date.now(), lista });
+  return lista;
+}
+function tituloMusica(arq) { return arq.replace(EXT_AUDIO, '').replace(/[_]+/g, ' ').replace(/\s+-\s+/g, ' — ').trim(); }
+let ouvindo = null;
+function pararAudicao() { if (ouvindo) { ouvindo.a.pause(); ouvindo.a.src = ''; ouvindo.b.innerHTML = ico('play'); ouvindo = null; } }
+async function painelBiblioteca() {
+  abrirFolha('Música', `<div class="menuLista"><button id="bDoAparelho">${ico('midia')}Escolher do meu iPhone (Arquivos)</button></div>
+    <div class="lin" style="margin-top:14px"><label style="width:auto">Biblioteca do MoeCut</label></div>
+    <div id="biblio"><p class="dica">Carregando…</p></div>`, { depois: pararAudicao });
+  folha.querySelector('#bDoAparelho').onclick = () => { pararAudicao(); musicaDoAparelho(); };
+  const lista = await listarBiblioteca(), cx = folha.querySelector('#biblio'); if (!cx) return;
+  if (!lista.length) { cx.innerHTML = '<p class="dica">A biblioteca ainda está vazia.</p>'; return; }
+  const busca = lista.length > 8 ? '<input type="text" id="buscaMus" placeholder="Procurar música" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--linha);background:var(--painel2);margin-bottom:6px">' : '';
+  cx.innerHTML = busca + '<div id="listaMus">' + lista.map((x, i) => `<div class="itMus" data-i="${i}" style="display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--linha);padding:6px 0">
+      <button class="ico" data-ouvir="${i}" title="Ouvir" style="border-bottom:none;width:40px;padding:0;justify-content:center">${ico('play')}</button>
+      <div style="flex:1;min-width:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.titulo || tituloMusica(x.arquivo))}</div>
+      <button class="btn" data-usar="${i}" style="padding:7px 12px;font-size:13px;width:auto;border-bottom:none">Usar</button></div>`).join('') + '</div>';
+  const b = cx.querySelector('#buscaMus');
+  if (b) b.oninput = () => { const q = b.value.toLowerCase(); cx.querySelectorAll('.itMus').forEach(d => { const x = lista[+d.dataset.i]; d.hidden = !(x.titulo || x.arquivo).toLowerCase().includes(q); }); };
+  cx.querySelectorAll('[data-ouvir]').forEach(bt => bt.onclick = () => {
+    const x = lista[+bt.dataset.ouvir]; const mesmo = ouvindo && ouvindo.b === bt; pararAudicao(); if (mesmo) return;
+    const a = new Audio('musicas/' + encodeURIComponent(x.arquivo)); a.play().catch(() => avisar('Não consegui tocar a prévia.')); bt.innerHTML = ico('pause'); ouvindo = { a, b: bt };
+    a.onended = pararAudicao;
+  });
+  cx.querySelectorAll('[data-usar]').forEach(bt => bt.onclick = async () => {
+    const x = lista[+bt.dataset.usar]; pararAudicao(); carregando('Baixando a música…');
+    try {
+      const r = await fetch('musicas/' + encodeURIComponent(x.arquivo)); if (!r.ok) throw new Error(r.status);
+      const blob = await r.blob(); carregando(null);
+      await adicionarMusica([new File([blob], x.arquivo, { type: blob.type || 'audio/mpeg' })]);
+    } catch (e) { carregando(null); avisar('Não consegui baixar a música. Confira a internet.'); }
+  });
+}
 function novoTitulo() {
   if (!P.clips.length) { avisar('Adicione um vídeo ou foto primeiro.'); return; }
   const s = clamp(t, 0, Math.max(0, durTotal - 0.5));
@@ -1290,7 +1394,9 @@ async function exportar({ W, H, fps, q }, prog) {
       for (let f = a; f <= b; f++) { const tt = f / fps; if (visivel(i, tt) && alphaDe(i, tt) > 0.001) yield srcT(c, tt); } }
     async function quadroDe(i) {
       const c = P.clips[i]; let it = its.get(c.id);
-      if (!it) { const vt = await mixar.inputDe(c.midia).getPrimaryVideoTrack(); it = { g: new MB.CanvasSink(vt, { poolSize: 3 }).canvasesAtTimestamps(tempos(i)), ult: null }; its.set(c.id, it); }
+      if (!it) { const vt = await mixar.inputDe(c.midia).getPrimaryVideoTrack();
+        if (!vt || !(await vt.canDecode())) throw new Error(`este aparelho não consegue ler o vídeo “${M.get(c.midia)?.nome || ''}”.`);
+        it = { g: new MB.CanvasSink(vt, { poolSize: 3 }).canvasesAtTimestamps(tempos(i)), ult: null }; its.set(c.id, it); }
       const r = await it.g.next(); if (r.value) it.ult = r.value.canvas; return it.ult ? { img: it.ult, w: it.ult.width, h: it.ult.height } : null;
     }
     const CHF = 2 * fps, inicio = performance.now();
@@ -1414,12 +1520,14 @@ async function abrirProjeto(id) {
   t = 0; S = null; hist = []; hPos = -1;
   $('#telaProjetos').hidden = true; $('#telaEditor').hidden = false; $('#nomeProj').textContent = P.nome;
   for (const c of P.clips) if (c.tipo === 'imagem') bitmapDe(M.get(c.midia));
+  for (const mid of P.midias) enfileirarProxy(M.get(mid));
   arrumar(); hist = [limpo(P)]; hPos = 0; botoesHist(); tamanhoVisor(); desenharTL(); ferramentas(); agendarQuadro();
   carregando(null);
 }
 async function fecharProjeto() {
   pausar(); fecharFolha(); await salvarProjeto();
-  for (const m of M.values()) { if (m.el) { m.el.pause(); m.el.removeAttribute('src'); m.el.load(); m.el.remove(); } if (m.url) URL.revokeObjectURL(m.url); m.bmp?.close?.(); }
+  for (const m of M.values()) { if (m.el) { m.el.pause(); m.el.removeAttribute('src'); m.el.load(); m.el.remove(); } if (m.url) URL.revokeObjectURL(m.url); if (m.purl) URL.revokeObjectURL(m.purl); (m.turls || []).forEach(u => u && URL.revokeObjectURL(u)); m.bmp?.close?.(); }
+  filaProxy.length = 0;
   M.clear(); P = null; S = null;
   $('#telaEditor').hidden = true; $('#telaProjetos').hidden = false; listarProjetos();
 }
