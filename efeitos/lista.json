@@ -1,0 +1,107 @@
+[
+ {
+  "arquivo": "transicao_passagem-longa.mp3",
+  "titulo": "Passagem longa",
+  "categoria": "Transição"
+ },
+ {
+  "arquivo": "transicao_swoosh-grave.mp3",
+  "titulo": "Swoosh grave",
+  "categoria": "Transição"
+ },
+ {
+  "arquivo": "transicao_whoosh.mp3",
+  "titulo": "Whoosh",
+  "categoria": "Transição"
+ },
+ {
+  "arquivo": "transicao_whoosh-rapido.mp3",
+  "titulo": "Whoosh rápido",
+  "categoria": "Transição"
+ },
+ {
+  "arquivo": "transicao_zip.mp3",
+  "titulo": "Zip",
+  "categoria": "Transição"
+ },
+ {
+  "arquivo": "titulo_bolha.mp3",
+  "titulo": "Bolha",
+  "categoria": "Título"
+ },
+ {
+  "arquivo": "titulo_brilho.mp3",
+  "titulo": "Brilho",
+  "categoria": "Título"
+ },
+ {
+  "arquivo": "titulo_clique.mp3",
+  "titulo": "Clique",
+  "categoria": "Título"
+ },
+ {
+  "arquivo": "titulo_ding.mp3",
+  "titulo": "Ding",
+  "categoria": "Título"
+ },
+ {
+  "arquivo": "titulo_maquina-de-escrever.mp3",
+  "titulo": "Máquina de escrever",
+  "categoria": "Título"
+ },
+ {
+  "arquivo": "titulo_pop.mp3",
+  "titulo": "Pop",
+  "categoria": "Título"
+ },
+ {
+  "arquivo": "impacto_batida.mp3",
+  "titulo": "Batida",
+  "categoria": "Impacto"
+ },
+ {
+  "arquivo": "impacto_descida.mp3",
+  "titulo": "Descida",
+  "categoria": "Impacto"
+ },
+ {
+  "arquivo": "impacto_impacto.mp3",
+  "titulo": "Impacto",
+  "categoria": "Impacto"
+ },
+ {
+  "arquivo": "impacto_subida.mp3",
+  "titulo": "Subida",
+  "categoria": "Impacto"
+ },
+ {
+  "arquivo": "impacto_subida-com-impacto.mp3",
+  "titulo": "Subida com impacto",
+  "categoria": "Impacto"
+ },
+ {
+  "arquivo": "interface_camera-obturador.mp3",
+  "titulo": "Câmera (obturador)",
+  "categoria": "Interface"
+ },
+ {
+  "arquivo": "interface_erro.mp3",
+  "titulo": "Erro",
+  "categoria": "Interface"
+ },
+ {
+  "arquivo": "interface_glitch.mp3",
+  "titulo": "Glitch",
+  "categoria": "Interface"
+ },
+ {
+  "arquivo": "interface_notificacao.mp3",
+  "titulo": "Notificação",
+  "categoria": "Interface"
+ },
+ {
+  "arquivo": "interface_sucesso.mp3",
+  "titulo": "Sucesso",
+  "categoria": "Interface"
+ }
+]

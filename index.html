@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
 <title>MoeCut · Editor de vídeo</title>
-<script src="porteiro.js" data-app="MoeCut" data-versao="1.1.0" data-aprovacao="moecut"></script>
+<script src="porteiro.js" data-app="MoeCut" data-versao="1.2.0" data-aprovacao="moecut"></script>
 <style>
 :root{--ouro:#E0B53A;--ouro-esc:#B88F1C;--verm:#E5484D;--verde:#30A46C;--raio:12px;
   --sab:env(safe-area-inset-bottom,0px);--sat:env(safe-area-inset-top,0px);
@@ -70,7 +70,7 @@ svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke
 #ctlDir{flex:1;display:flex;justify-content:flex-end;gap:2px}
 #zoomInfo{font-size:11px;color:var(--suave)}
 
-#tlCx{position:relative;height:178px;background:var(--trilha);border-top:1px solid var(--linha);border-bottom:1px solid var(--linha)}
+#tlCx{position:relative;height:206px;background:var(--trilha);border-top:1px solid var(--linha);border-bottom:1px solid var(--linha)}
 #tl{position:absolute;inset:0;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;touch-action:pan-x}
 #tl::-webkit-scrollbar{display:none}
 #tlIn{position:relative;height:100%}
@@ -79,7 +79,10 @@ svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke
 #regua i.g{height:10px}
 #regua span{position:absolute;top:6px;transform:translateX(3px);font-variant-numeric:tabular-nums}
 .faixa{position:absolute;left:0;right:0}
-#fTit{top:22px;height:28px}#fVid{top:54px;height:64px}#fMus{top:124px;height:38px}
+#fTit{top:22px;height:28px}#fVid{top:54px;height:64px}#fEf{top:122px;height:30px}#fMus{top:156px;height:38px}
+.ef{background:#B5651D;color:#fff;font-size:10.5px;font-weight:600;padding:0 6px;display:flex;align-items:center;white-space:nowrap}
+.ef span{overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.ef.l2{top:15px;bottom:0}.ef.l1{bottom:15px}.ef.l1,.ef.l2{font-size:9px}
 .it{position:absolute;top:0;bottom:0;border-radius:7px;overflow:hidden;touch-action:pan-x}
 .it.sel{box-shadow:0 0 0 3px var(--ouro);z-index:3;overflow:visible;touch-action:none}
 .clip{background:var(--clip);display:flex}
@@ -158,7 +161,7 @@ textarea.txt{width:100%;min-height:76px;border-radius:12px;border:1px solid var(
 @keyframes gira{to{transform:rotate(360deg)}}
 #midiasOcultas{position:fixed;left:0;top:0;width:2px;height:2px;overflow:hidden;opacity:.01;pointer-events:none}
 #midiasOcultas video{width:2px;height:2px}
-@media (min-height:760px){#tlCx{height:190px}#fVid{height:72px}.vazioTl,.fantasma{height:72px}#fMus{top:132px}}
+@media (min-height:760px){#tlCx{height:216px}#fVid{height:72px}.vazioTl,.fantasma{height:72px}#fEf{top:130px}#fMus{top:166px}}
 </style>
 </head>
 <body>
@@ -195,6 +198,7 @@ textarea.txt{width:100%;min-height:76px;border-radius:12px;border:1px solid var(
       <div id="regua"></div>
       <div class="faixa" id="fTit"></div>
       <div class="faixa" id="fVid"></div>
+      <div class="faixa" id="fEf"></div>
       <div class="faixa" id="fMus"></div>
     </div></div>
     <div id="agulha"></div>
@@ -255,7 +259,7 @@ const ICO = {
   tam: '<path d="M21 21l-6-6M21 21v-5M21 21h-5M3 3l6 6M3 3v5M3 3h5"/>', fade: '<path d="M2 20 9 6l4 6 3-4 6 12z"/>',
   mais: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
   filme: '<rect x="2" y="2" width="20" height="20" rx="2"/><path d="M7 2v20M17 2v20M2 12h20M2 7h5M2 17h5M17 17h5M17 7h5"/>',
-  ok: '<path d="M20 6 9 17l-5-5"/>', atualizar: '<path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>',
+  ok: '<path d="M20 6 9 17l-5-5"/>', efeito: '<path d="M2 12h2M6 7v10M10 4v16M14 8v8M18 5v14M22 10v4"/>', atualizar: '<path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>',
   sair: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>', escudo: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
   editar: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"/>', mudo: '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/>',
 };
@@ -658,7 +662,7 @@ function audioDe(m) {
 let desbloqueado = false;
 function desbloquear() { // iPhone: só libera som/vídeo depois de um toque
   if (desbloqueado) return; desbloqueado = true; audioCtx();
-  for (const m of M.values()) if (m.el) { ligarSom(m.el); const p = m.el.play(); if (p) p.then(() => { if (!tocando) m.el.pause(); }).catch(() => {}); }
+  for (const el of todosEls()) { ligarSom(el); const p = el.play(); if (p) p.then(() => { if (!tocando) el.pause(); }).catch(() => {}); }
 }
 
 function tamanhoVisor() {
@@ -697,8 +701,12 @@ function sincronizar() {
     if (t < mu.s || t >= mu.s + mu.d || t >= durTotal) continue; const m = M.get(mu.midia); if (!m) continue;
     precisa.set(audioDe(m), { tempo: mu.in + (t - mu.s), vel: 1, vol: (mu.vol ?? 1) * fadeMus(mu, t) });
   }
-  for (const m of M.values()) {
-    const el = m.el; if (!el) continue; const q = precisa.get(el);
+  for (const ef of P.efeitos) {
+    if (t < ef.s || t >= ef.s + ef.d || t >= durTotal) continue; const m = M.get(ef.midia); if (!m) continue;
+    precisa.set(efeitoEl(ef, m), { tempo: ef.in + (t - ef.s), vel: 1, vol: ef.vol ?? 1 });
+  }
+  for (const el of todosEls()) {
+    const q = precisa.get(el);
     if (!q || !tocando) { if (!el.paused) el.pause(); if (q && !tocando && Math.abs(el.currentTime - q.tempo) > 0.02 && !el.seeking) el.currentTime = q.tempo; continue; }
     if (el.playbackRate !== q.vel) el.playbackRate = q.vel;
     volumeDe(el, q.vol);
@@ -706,6 +714,13 @@ function sincronizar() {
     else if (Math.abs(el.currentTime - q.tempo) > 0.3) el.currentTime = q.tempo;
   }
 }
+const elsEfeito = new Map();
+function efeitoEl(ef, m) {
+  let a = elsEfeito.get(ef.id);
+  if (!a || a._midia !== m.id) { if (a) { a.pause(); a.remove(); } a = document.createElement('audio'); a.preload = 'auto'; a.src = urlDe(m); a._midia = m.id; ocultas.appendChild(a); if (actx) ligarSom(a); elsEfeito.set(ef.id, a); }
+  return a;
+}
+function todosEls() { const r = []; for (const m of M.values()) if (m.el) r.push(m.el); for (const a of elsEfeito.values()) r.push(a); return r; }
 function fadeMus(mu, tt) {
   let g = 1; const r = tt - mu.s, fi = mu.fi || 0, fo = mu.fo || 0, fim = Math.min(mu.s + mu.d, durTotal);
   if (fi > 0 && r < fi) g = Math.min(g, r / fi);
@@ -731,7 +746,7 @@ function tocar() {
 }
 function pausar() {
   if (!tocando) return; tocando = false; $('#bPlay').innerHTML = ico('play');
-  for (const m of M.values()) if (m.el && !m.el.paused) m.el.pause();
+  for (const el of todosEls()) if (!el.paused) el.pause();
   agendarQuadro(); ferramentas();
 }
 function laco() {
@@ -795,6 +810,12 @@ function desenharTL() {
   // títulos
   $('#fTit').innerHTML = P.titulos.map(T => { const sel = S && S.tipo === 'titulo' && S.id === T.id;
     return `<div class="it tit${sel ? ' sel' : ''}" data-t="titulo" data-id="${T.id}" style="left:${pad + T.s * pps}px;width:${Math.max(6, T.d * pps)}px"><span>${esc(T.texto || 'Título')}</span><div class="alca e" data-alca="e"></div><div class="alca d" data-alca="d"></div></div>`; }).join('');
+  // efeitos sonoros (dois andares quando um encosta no outro)
+  const andar = new Map(); const ord = [...P.efeitos].sort((a, b) => a.s - b.s); let fim1 = -1, fim2 = -1, algumDuplo = false;
+  for (const ef of ord) { if (ef.s >= fim1 - 1e-3) { andar.set(ef.id, 1); fim1 = ef.s + ef.d; } else { andar.set(ef.id, 2); fim2 = ef.s + ef.d; algumDuplo = true; } }
+  $('#fEf').innerHTML = P.efeitos.map(ef => { const sel = S && S.tipo === 'efeito' && S.id === ef.id, m = M.get(ef.midia);
+    const cls = algumDuplo ? (andar.get(ef.id) === 2 ? ' l2' : ' l1') : '';
+    return `<div class="it ef${cls}${sel ? ' sel' : ''}" data-t="efeito" data-id="${ef.id}" style="left:${pad + ef.s * pps}px;width:${Math.max(6, ef.d * pps)}px"><span>${esc(ef.nome || tituloMusica(m?.nome || 'Efeito'))}</span><div class="alca e" data-alca="e"></div><div class="alca d" data-alca="d"></div></div>`; }).join('');
   // músicas
   $('#fMus').innerHTML = P.musicas.map(mu => { const sel = S && S.tipo === 'musica' && S.id === mu.id, m = M.get(mu.midia);
     return `<div class="it mus${sel ? ' sel' : ''}" data-t="musica" data-id="${mu.id}" style="left:${pad + mu.s * pps}px;width:${Math.max(6, mu.d * pps)}px"><canvas></canvas><span>♪ ${esc((m?.nome || 'Música').replace(/\.[^.]+$/, ''))}</span><div class="alca e" data-alca="e"></div><div class="alca d" data-alca="d"></div></div>`; }).join('');
@@ -812,7 +833,7 @@ function desenharOnda(div, mu) {
 /* ---------- toques na linha do tempo ---------- */
 let gesto = null;
 function itemDe(e) { const d = e.target.closest('.it'); return d ? { tipo: d.dataset.t, id: d.dataset.id, el: d } : null; }
-function objDe(tipo, id) { return tipo === 'clip' ? P.clips.find(c => c.id === id) : tipo === 'titulo' ? P.titulos.find(x => x.id === id) : P.musicas.find(x => x.id === id); }
+function objDe(tipo, id) { return tipo === 'clip' ? P.clips.find(c => c.id === id) : tipo === 'titulo' ? P.titulos.find(x => x.id === id) : tipo === 'efeito' ? P.efeitos.find(x => x.id === id) : P.musicas.find(x => x.id === id); }
 tlIn.addEventListener('pointerdown', e => {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   if (pinca) return;
@@ -944,7 +965,7 @@ const visorArea = $('#visorArea');
 visorArea.addEventListener('pointerdown', e => {
   if (!P) return;
   const sel = S && objDe(S.tipo, S.id);
-  if (!sel || S.tipo === 'musica') { if (e.target === visor) { tocando ? pausar() : tocar(); } return; }
+  if (!sel || S.tipo === 'musica' || S.tipo === 'efeito') { if (e.target === visor) { tocando ? pausar() : tocar(); } return; }
   if (S.tipo === 'clip' && !visivel(P.clips.indexOf(sel), t)) return;
   gVisor = { x0: e.clientX, y0: e.clientY, o: sel, orig: { px: sel.px || 0, py: sel.py || 0, x: sel.x || 0, y: sel.y ?? 0.5 }, id: e.pointerId, mov: false };
   try { visorArea.setPointerCapture(e.pointerId); } catch {}
@@ -960,7 +981,7 @@ visorArea.addEventListener('pointermove', e => {
 visorArea.addEventListener('pointerup', e => { if (!gVisor || e.pointerId !== gVisor.id) return; if (gVisor.mov) gravar('Enquadrar'); else if (e.target === visor) { tocando ? pausar() : tocar(); } gVisor = null; });
 let pVisor = null;
 visorArea.addEventListener('touchstart', e => {
-  if (e.touches.length !== 2 || !S || S.tipo === 'musica') return; const o = objDe(S.tipo, S.id); if (!o) return;
+  if (e.touches.length !== 2 || !S || S.tipo === 'musica' || S.tipo === 'efeito') return; const o = objDe(S.tipo, S.id); if (!o) return;
   const [a, b] = e.touches; pVisor = { d0: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1, o, z0: S.tipo === 'clip' ? (o.zoom || 1) : (o.tam || 1) };
 }, { passive: true });
 visorArea.addEventListener('touchmove', e => {
@@ -1008,7 +1029,7 @@ function ferramentas() {
   const o = S && objDe(S.tipo, S.id);
   if (!o) {
     const sob = clipEm(t) >= 0 && P.clips.length;
-    lista = [bt('midia', 'Mídia', escolherMidia), bt('texto', 'Título', novoTitulo), bt('musica', 'Música', escolherMusica), '|',
+    lista = [bt('midia', 'Mídia', escolherMidia), bt('texto', 'Título', novoTitulo), bt('musica', 'Música', escolherMusica), bt('efeito', 'Efeitos', () => painelEfeitos()), '|',
       bt('tesoura', 'Dividir', () => dividirClip(), '', !sob), bt('foto', 'Congelar', congelar, '', !sob || P.clips[clipEm(t)]?.tipo !== 'video'), bt('formato', 'Formato', painelFormato)];
   } else if (S.tipo === 'clip') {
     const i = P.clips.indexOf(o);
@@ -1021,6 +1042,9 @@ function ferramentas() {
   } else if (S.tipo === 'titulo') {
     lista = [bt('editar', 'Texto', () => painelTexto(o)), bt('estilo', 'Estilo', () => painelEstilo(o)), bt('anim', 'Animação', () => painelAnim(o)),
       bt('copiar', 'Duplicar', () => duplicar(o)), bt('lixo', 'Apagar', () => apagar(o), 'perigo')];
+  } else if (S.tipo === 'efeito') {
+    lista = [bt('vol', 'Volume', () => painelVolEfeito(o)), bt('trans', 'Nas emendas', () => repetirEfeito(o, 'emendas'), '', P.clips.length < 2), bt('texto', 'Nos títulos', () => repetirEfeito(o, 'titulos'), '', !P.titulos.length),
+      bt('atualizar', 'Trocar som', () => painelEfeitos(o)), bt('copiar', 'Duplicar', () => duplicar(o)), bt('lixo', 'Apagar', () => apagar(o), 'perigo')];
   } else {
     lista = [bt('vol', 'Volume', () => painelMusica(o)), bt('tesoura', 'Dividir', () => dividirMusica(o)), bt('lixo', 'Apagar', () => apagar(o), 'perigo')];
   }
@@ -1060,23 +1084,31 @@ async function adicionarMusica(fs) {
 /* ---------- Biblioteca de músicas do próprio app ----------
    O MoeCut lista sozinho os arquivos de áudio da pasta "musicas" do repositório.
    Para incluir uma música nova, basta enviar o arquivo para essa pasta no GitHub. */
-const REPO_API = 'https://api.github.com/repos/eneas-ena/moecut/contents/musicas';
+const REPO = 'https://api.github.com/repos/eneas-ena/moecut/contents/';
 const EXT_AUDIO = /\.(mp3|m4a|aac|wav|ogg)$/i;
-async function listarBiblioteca() {
-  const cache = lerLS('moecut.biblio', null);
+// lê a lista.json da pasta (títulos bonitos) e completa com qualquer arquivo novo enviado para a pasta no GitHub
+async function listarBiblioteca(pasta = 'musicas') {
+  const chave = 'moecut.biblio.' + pasta, cache = lerLS(chave, null);
   if (cache && Date.now() - cache.quando < 30 * 60 * 1000) return cache.lista;
-  let lista = null;
+  let base = [], extra = null;
+  try { const r = await fetch(pasta + '/lista.json', { cache: 'no-store' }); if (r.ok) base = await r.json(); } catch {}
   try {
-    const r = await fetch(REPO_API, { headers: { Accept: 'application/vnd.github+json' } });
-    if (r.ok) lista = (await r.json()).filter(x => x.type === 'file' && EXT_AUDIO.test(x.name)).map(x => ({ arquivo: x.name, kb: Math.round(x.size / 1024) }));
+    const r = await fetch(REPO + pasta, { headers: { Accept: 'application/vnd.github+json' } });
+    if (r.ok) extra = (await r.json()).filter(x => x.type === 'file' && EXT_AUDIO.test(x.name)).map(x => ({ arquivo: x.name }));
   } catch {}
-  if (!lista) { try { const r = await fetch('musicas/lista.json', { cache: 'no-store' }); if (r.ok) lista = await r.json(); } catch {} }
-  if (!lista && cache) return cache.lista;
-  lista = lista || [];
-  gravarLS('moecut.biblio', { quando: Date.now(), lista });
+  const vistos = new Set(base.map(x => x.arquivo.normalize('NFC')));
+  let lista = [...base, ...(extra || []).filter(x => !vistos.has(x.arquivo.normalize('NFC')))];
+  if (!lista.length && cache) return cache.lista;
+  gravarLS(chave, { quando: Date.now(), lista });
   return lista;
 }
 function tituloMusica(arq) { return arq.replace(EXT_AUDIO, '').replace(/[_]+/g, ' ').replace(/\s+-\s+/g, ' — ').trim(); }
+async function baixarDaBiblioteca(pasta, arquivo) {
+  // reaproveita se o mesmo som já está no projeto
+  for (const id of P.midias) { const m = M.get(id); if (m && m.tipo === 'audio' && m.nome === arquivo) return m; }
+  const r = await fetch(pasta + '/' + encodeURIComponent(arquivo)); if (!r.ok) throw new Error(r.status);
+  const blob = await r.blob(); const [m] = await importar([new File([blob], arquivo, { type: blob.type || 'audio/mpeg' })], true); return m;
+}
 let ouvindo = null;
 function pararAudicao() { if (ouvindo) { ouvindo.a.pause(); ouvindo.a.src = ''; ouvindo.b.innerHTML = ico('play'); ouvindo = null; } }
 async function painelBiblioteca() {
@@ -1084,7 +1116,7 @@ async function painelBiblioteca() {
     <div class="lin" style="margin-top:14px"><label style="width:auto">Biblioteca do MoeCut</label></div>
     <div id="biblio"><p class="dica">Carregando…</p></div>`, { depois: pararAudicao });
   folha.querySelector('#bDoAparelho').onclick = () => { pararAudicao(); musicaDoAparelho(); };
-  const lista = await listarBiblioteca(), cx = folha.querySelector('#biblio'); if (!cx) return;
+  const lista = await listarBiblioteca('musicas'), cx = folha.querySelector('#biblio'); if (!cx) return;
   if (!lista.length) { cx.innerHTML = '<p class="dica">A biblioteca ainda está vazia.</p>'; return; }
   const busca = lista.length > 8 ? '<input type="text" id="buscaMus" placeholder="Procurar música" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--linha);background:var(--painel2);margin-bottom:6px">' : '';
   cx.innerHTML = busca + '<div id="listaMus">' + lista.map((x, i) => `<div class="itMus" data-i="${i}" style="display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--linha);padding:6px 0">
@@ -1106,6 +1138,90 @@ async function painelBiblioteca() {
       await adicionarMusica([new File([blob], x.arquivo, { type: blob.type || 'audio/mpeg' })]);
     } catch (e) { carregando(null); avisar('Não consegui baixar a música. Confira a internet.'); }
   });
+}
+/* ---------- Efeitos sonoros ----------
+   Pacote inicial na pasta "efeitos" do repositório (sons originais do MoeCut).
+   Arquivos novos enviados para essa pasta aparecem sozinhos na lista. */
+const CATS_EF = ['Transição', 'Título', 'Impacto', 'Interface'];
+function catDe(x) {
+  if (x.categoria) return x.categoria;
+  const p = x.arquivo.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  return p.startsWith('transic') ? 'Transição' : p.startsWith('titulo') ? 'Título' : p.startsWith('impacto') ? 'Impacto' : p.startsWith('interface') ? 'Interface' : 'Outros';
+}
+function nomeEf(x) { return x.titulo || tituloMusica(x.arquivo).replace(/^(transi[cç][aã]o|t[ií]tulo|impacto|interface)\s*[—\- ]\s*/i, ''); }
+async function colocarEfeito(x, substituir = null) {
+  if (!P.clips.length) { avisar('Adicione um vídeo ou foto primeiro.'); return; }
+  pararAudicao(); carregando('Preparando o efeito…');
+  try {
+    const m = await baixarDaBiblioteca('efeitos', x.arquivo); carregando(null); if (!m) return;
+    if (actx) ligarSom(audioDe(m));
+    if (substituir) { substituir.midia = m.id; substituir.d = m.dur; substituir.in = 0; substituir.nome = nomeEf(x); gravar('Trocar efeito'); fecharFolha(); desenharTL(); ferramentas(); return; }
+    const centro = catDe(x) === 'Transição';
+    const s = clamp(centro ? t - m.dur / 2 : t, 0, Math.max(0, durTotal - 0.05));
+    const ef = { id: uid(), midia: m.id, nome: nomeEf(x), s, in: 0, d: m.dur, vol: 1 };
+    P.efeitos.push(ef); gravar('Efeito'); fecharFolha(); selecionar('efeito', ef.id);
+    avisar(centro ? 'Efeito colocado no meio da agulha. Arraste para ajustar.' : 'Efeito colocado na agulha. Arraste para ajustar.');
+  } catch (e) { console.error(e); carregando(null); avisar('Não consegui baixar o efeito. Confira a internet.'); }
+}
+// copia um efeito para todas as emendas (ou para o início de todos os títulos), mantendo o mesmo encaixe
+function repetirEfeito(o, onde) {
+  const alvos = onde === 'emendas' ? P.clips.slice(1).map(c => c._s) : P.titulos.map(T => T.s);
+  if (!alvos.length) return;
+  const perto = alvos.reduce((a, b) => Math.abs(b - o.s) < Math.abs(a - o.s) ? b : a);
+  const off = Math.abs(o.s - perto) < 2 ? o.s - perto : (onde === 'emendas' ? -o.d / 2 : 0);
+  let n = 0;
+  for (const a of alvos) {
+    const s = Math.max(0, a + off); if (s >= durTotal) continue;
+    if (P.efeitos.some(e => e.midia === o.midia && Math.abs(e.s - s) < 0.15)) continue;
+    P.efeitos.push({ ...JSON.parse(limpo(o)), id: uid(), s }); n++;
+  }
+  gravar('Repetir efeito'); desenharTL(); avisar(n ? `${n} cópia${n > 1 ? 's' : ''} colocada${n > 1 ? 's' : ''}.` : 'Já havia esse efeito em todos os lugares.');
+}
+async function efeitoEmTodos(arquivo, onde) {
+  const lista = await listarBiblioteca('efeitos'), x = lista.find(y => y.arquivo === arquivo) || lista.find(y => catDe(y) === (onde === 'emendas' ? 'Transição' : 'Título'));
+  if (!x) { avisar('Efeito não encontrado na biblioteca.'); return; }
+  if (onde === 'emendas' && P.clips.length < 2) { avisar('É preciso ter pelo menos dois trechos.'); return; }
+  if (onde === 'titulos' && !P.titulos.length) { avisar('Ainda não há títulos.'); return; }
+  pararAudicao(); carregando('Preparando o efeito…');
+  try {
+    const m = await baixarDaBiblioteca('efeitos', x.arquivo); carregando(null); if (actx) ligarSom(audioDe(m));
+    const base = { midia: m.id, nome: nomeEf(x), in: 0, d: m.dur, vol: 1, s: onde === 'emendas' ? P.clips[1]._s - m.dur / 2 : P.titulos[0].s };
+    const ef = { ...base, id: uid() }; P.efeitos.push(ef); arrumar();
+    S = { tipo: 'efeito', id: ef.id }; repetirEfeito(ef, onde); fecharFolha(); ferramentas();
+  } catch (e) { console.error(e); carregando(null); avisar('Não consegui baixar o efeito. Confira a internet.'); }
+}
+async function painelEfeitos(substituir = null, cat = 'Todos') {
+  abrirFolha(substituir ? 'Trocar o som' : 'Efeitos sonoros', `
+    ${substituir ? '' : `<div class="chips"><button class="chip" id="bWhooshTodos">${ico('trans')} Whoosh em todas as emendas</button><button class="chip" id="bPopTodos">${ico('texto')} Pop em todos os títulos</button></div>`}
+    <div class="chips" id="catsEf"></div><div id="listaEf"><p class="dica">Carregando…</p></div>`, { depois: pararAudicao });
+  if (!substituir) {
+    folha.querySelector('#bWhooshTodos').onclick = () => efeitoEmTodos('transicao_whoosh.mp3', 'emendas');
+    folha.querySelector('#bPopTodos').onclick = () => efeitoEmTodos('titulo_pop.mp3', 'titulos');
+  }
+  const lista = await listarBiblioteca('efeitos'), cx = folha.querySelector('#listaEf'); if (!cx) return;
+  if (!lista.length) { cx.innerHTML = '<p class="dica">A biblioteca de efeitos ainda está vazia.</p>'; return; }
+  const cats = ['Todos', ...CATS_EF.filter(c => lista.some(x => catDe(x) === c)), ...(lista.some(x => catDe(x) === 'Outros') ? ['Outros'] : [])];
+  const mostrar = c => {
+    folha.querySelector('#catsEf').innerHTML = cats.map(k => `<button class="chip${k === c ? ' at' : ''}" data-cat="${k}">${k}</button>`).join('');
+    folha.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { pararAudicao(); mostrar(b.dataset.cat); });
+    const itens = lista.map((x, i) => ({ x, i })).filter(({ x }) => c === 'Todos' || catDe(x) === c);
+    cx.innerHTML = itens.map(({ x, i }) => `<div style="display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--linha);padding:6px 0">
+      <button class="ico" data-ouvir="${i}" title="Ouvir">${ico('play')}</button>
+      <div style="flex:1;min-width:0"><div style="font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(nomeEf(x))}</div>${c === 'Todos' ? `<div style="font-size:11.5px;color:var(--suave)">${catDe(x)}</div>` : ''}</div>
+      <button class="btn" data-usar="${i}" style="padding:7px 12px;font-size:13px">${substituir ? 'Trocar' : 'Usar'}</button></div>`).join('');
+    cx.querySelectorAll('[data-ouvir]').forEach(bt => bt.onclick = () => {
+      const x = lista[+bt.dataset.ouvir]; const mesmo = ouvindo && ouvindo.b === bt; pararAudicao(); if (mesmo) return;
+      const a = new Audio('efeitos/' + encodeURIComponent(x.arquivo)); a.play().catch(() => avisar('Não consegui tocar a prévia.')); bt.innerHTML = ico('pause'); ouvindo = { a, b: bt }; a.onended = pararAudicao;
+    });
+    cx.querySelectorAll('[data-usar]').forEach(bt => bt.onclick = () => colocarEfeito(lista[+bt.dataset.usar], substituir));
+  };
+  mostrar(cats.includes(cat) ? cat : 'Todos');
+}
+function painelVolEfeito(ef) {
+  abrirFolha('Volume do efeito', `${deslizador('Volume', 'eV', 0, 2, 0.05, ef.vol ?? 1, v => Math.round(v * 100) + '%')}
+    <div class="chips"><button class="chip" id="bVolTodosEf">Mesmo volume em todos os efeitos</button></div>`, { leve: true, semVeu: true, depois: fimEdicao('Volume do efeito') });
+  ligarDesl('eV', v => { ef.vol = v; }, v => Math.round(v * 100) + '%');
+  folha.querySelector('#bVolTodosEf').onclick = () => { P.efeitos.forEach(e => e.vol = ef.vol); avisar('Volume aplicado em todos os efeitos.'); };
 }
 function novoTitulo() {
   if (!P.clips.length) { avisar('Adicione um vídeo ou foto primeiro.'); return; }
@@ -1151,11 +1267,13 @@ function duplicar(o) {
   const n = JSON.parse(limpo(o)); n.id = uid();
   if (S.tipo === 'clip') { P.clips.splice(P.clips.indexOf(o) + 1, 0, n); }
   else if (S.tipo === 'titulo') { n.s = o.s + o.d; P.titulos.push(n); }
+  else if (S.tipo === 'efeito') { n.s = o.s + o.d; P.efeitos.push(n); }
   gravar('Duplicar'); S = { tipo: S.tipo, id: n.id }; arrumar(); if (S.tipo === 'clip') t = n._s; desenharTL(); ferramentas(); agendarQuadro();
 }
 function apagar(o) {
   if (S.tipo === 'clip') P.clips.splice(P.clips.indexOf(o), 1);
   else if (S.tipo === 'titulo') P.titulos.splice(P.titulos.indexOf(o), 1);
+  else if (S.tipo === 'efeito') P.efeitos.splice(P.efeitos.indexOf(o), 1);
   else P.musicas.splice(P.musicas.indexOf(o), 1);
   S = null; arrumar(); t = Math.min(t, durTotal); gravar('Apagar'); desenharTL(); ferramentas(); agendarQuadro();
 }
@@ -1333,6 +1451,11 @@ function criarMixer() {
       let s0 = c.in + (a - c._s) * c.vel, s1 = c.in + (b - c._s) * c.vel; if (s0 < 0) { a += -s0 / c.vel; s0 = 0; } if (s1 > m.dur) { b -= (s1 - m.dur) / c.vel; s1 = m.dur; } if (b - a < 1e-4) return;
       out.push({ chave: c.id, midia: m.id, a, b, s0, s1, vel: c.vel, fimLeitura: c.out + transDe(i + 1) * c.vel + 0.3, inicioLeitura: c.in - transDe(i) * c.vel, ganho: tt => c.vol * ganhoTrans(i, tt) });
     });
+    for (const ef of P.efeitos) {
+      const m = M.get(ef.midia); if (!m) continue;
+      let a = Math.max(c0, ef.s), b = Math.min(c1, ef.s + ef.d, durTotal); if (b - a < 1e-4) continue;
+      out.push({ chave: ef.id, midia: m.id, a, b, s0: ef.in + (a - ef.s), s1: ef.in + (b - ef.s), vel: 1, inicioLeitura: ef.in, fimLeitura: ef.in + ef.d + 0.3, ganho: () => ef.vol ?? 1 });
+    }
     for (const mu of P.musicas) {
       const m = M.get(mu.midia); if (!m) continue;
       let a = Math.max(c0, mu.s), b = Math.min(c1, mu.s + mu.d, durTotal); if (b - a < 1e-4) continue;
@@ -1506,17 +1629,17 @@ $('#bNovo').onclick = () => {
   folha.querySelectorAll('[data-f]').forEach(b => b.onclick = async () => {
     escolherMidia(); // abre o rolo da câmera já no toque (exigência do iPhone)
     const n = (await DB.todos('projetos')).length + 1;
-    const p = { id: uid(), nome: 'Projeto ' + n, formato: b.dataset.f, criado: Date.now(), alterado: Date.now(), clips: [], titulos: [], musicas: [], midias: [] };
+    const p = { id: uid(), nome: 'Projeto ' + n, formato: b.dataset.f, criado: Date.now(), alterado: Date.now(), clips: [], titulos: [], musicas: [], efeitos: [], midias: [] };
     fecharFolha(); await DB.put('projetos', p); await abrirProjeto(p.id);
   });
 };
 async function abrirProjeto(id) {
   const p = await DB.get('projetos', id); if (!p) return;
   carregando('Abrindo…');
-  P = p; P.clips ||= []; P.titulos ||= []; P.musicas ||= []; P.midias ||= [];
+  P = p; P.clips ||= []; P.titulos ||= []; P.musicas ||= []; P.efeitos ||= []; P.midias ||= [];
   for (const mid of P.midias) await carregarMidia(mid);
   // remove o que perdeu a mídia
-  P.clips = P.clips.filter(c => M.has(c.midia)); P.musicas = P.musicas.filter(m => M.has(m.midia));
+  P.clips = P.clips.filter(c => M.has(c.midia)); P.musicas = P.musicas.filter(m => M.has(m.midia)); P.efeitos = P.efeitos.filter(m => M.has(m.midia));
   t = 0; S = null; hist = []; hPos = -1;
   $('#telaProjetos').hidden = true; $('#telaEditor').hidden = false; $('#nomeProj').textContent = P.nome;
   for (const c of P.clips) if (c.tipo === 'imagem') bitmapDe(M.get(c.midia));
@@ -1528,6 +1651,7 @@ async function fecharProjeto() {
   pausar(); fecharFolha(); await salvarProjeto();
   for (const m of M.values()) { if (m.el) { m.el.pause(); m.el.removeAttribute('src'); m.el.load(); m.el.remove(); } if (m.url) URL.revokeObjectURL(m.url); if (m.purl) URL.revokeObjectURL(m.purl); (m.turls || []).forEach(u => u && URL.revokeObjectURL(u)); m.bmp?.close?.(); }
   filaProxy.length = 0;
+  for (const a of elsEfeito.values()) { a.pause(); a.removeAttribute('src'); a.remove(); } elsEfeito.clear();
   M.clear(); P = null; S = null;
   $('#telaEditor').hidden = true; $('#telaProjetos').hidden = false; listarProjetos();
 }
