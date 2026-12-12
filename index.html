@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
 <title>MoeCut · Editor de vídeo</title>
-<script src="porteiro.js" data-app="MoeCut" data-versao="1.2.0" data-aprovacao="moecut"></script>
+<script src="porteiro.js" data-app="MoeCut" data-versao="1.3.0" data-aprovacao="moecut"></script>
 <style>
 :root{--ouro:#E0B53A;--ouro-esc:#B88F1C;--verm:#E5484D;--verde:#30A46C;--raio:12px;
   --sab:env(safe-area-inset-bottom,0px);--sat:env(safe-area-inset-top,0px);
@@ -57,7 +57,8 @@ svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke
 #telaEditor{background:var(--fundo)}
 #topo{display:flex;align-items:center;gap:2px;padding:calc(var(--sat) + 4px) 6px 4px}
 #nomeProj{flex:1;min-width:0;text-align:center;font-weight:650;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
-#bExportar{padding:8px 14px;font-size:14px}
+#bExportar{padding:8px 12px;font-size:14px}
+#topo .ico{width:36px}
 #visorArea{flex:1;min-height:150px;display:flex;align-items:center;justify-content:center;padding:4px 10px;position:relative;touch-action:none}
 #visor{background:var(--visor);border-radius:4px;max-width:100%;max-height:100%;box-shadow:0 0 0 1px var(--linha)}
 #visorDica{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:rgba(0,0,0,.65);color:#fff;font-size:12px;padding:5px 10px;border-radius:8px;pointer-events:none;white-space:nowrap}
@@ -185,6 +186,7 @@ textarea.txt{width:100%;min-height:76px;border-radius:12px;border:1px solid var(
     <button class="ico" id="bRefazer" title="Refazer" data-i="redo"></button>
     <div id="nomeProj"></div>
     <button class="ico" id="bTema2" title="Claro / escuro"></button>
+    <button class="ico" id="bAjustes2" title="Ajustes" data-i="gear"></button>
     <button class="btn" id="bExportar"><span data-i="share"></span>Exportar</button>
   </div>
   <div id="visorArea"><canvas id="visor" width="540" height="960"></canvas><div id="visorDica" hidden></div><div id="otimiz" hidden></div></div>
@@ -682,8 +684,11 @@ function fontePrevia(i) {
   return null;
 }
 // mantém cada vídeo/música no ponto certo
+let mestre = null; // {el, c}: o vídeo que dita o tempo da prévia enquanto toca
+const diag = { quadros: 0, inicio: 0, pulos: 0, esperas: 0, ultimaFps: null, ultimosPulos: 0, ultimasEsperas: 0 };
 function sincronizar() {
   const precisa = new Map(); // el -> {tempo, vel, vol}
+  mestre = null;
   if (P.clips.length) {
     const ativos = []; for (let i = 0; i < P.clips.length; i++) if (visivel(i, t)) ativos.push(i);
     // se dois trechos do mesmo arquivo se cruzam numa transição, a prévia usa só um
@@ -691,7 +696,9 @@ function sincronizar() {
     ativos.sort((a, b) => alphaDe(b, t) - alphaDe(a, t));
     for (const i of ativos) {
       const c = P.clips[i]; if (c.tipo !== 'video') continue; const m = M.get(c.midia); if (!m || usados.has(m.id)) continue; usados.add(m.id);
-      precisa.set(videoDe(m), { tempo: srcT(c, t), vel: c.vel, vol: c.mudo ? 0 : (c.vol ?? 1) * ganhoTrans(i, t) });
+      const el = videoDe(m);
+      precisa.set(el, { tempo: srcT(c, t), vel: c.vel, vol: c.mudo ? 0 : (c.vol ?? 1) * ganhoTrans(i, t) });
+      if (!mestre) mestre = { el, c };
     }
     // prepara o próximo trecho
     const i0 = clipEm(t), prox = P.clips[i0 + 1];
@@ -710,8 +717,8 @@ function sincronizar() {
     if (!q || !tocando) { if (!el.paused) el.pause(); if (q && !tocando && Math.abs(el.currentTime - q.tempo) > 0.02 && !el.seeking) el.currentTime = q.tempo; continue; }
     if (el.playbackRate !== q.vel) el.playbackRate = q.vel;
     volumeDe(el, q.vol);
-    if (el.paused) { if (Math.abs(el.currentTime - q.tempo) > 0.05) el.currentTime = q.tempo; el.play().catch(() => {}); }
-    else if (Math.abs(el.currentTime - q.tempo) > 0.3) el.currentTime = q.tempo;
+    if (el.paused) { if (!el.ended && Math.abs(el.currentTime - q.tempo) > 0.08) { el.currentTime = q.tempo; diag.pulos++; } if (!el.ended) el.play().catch(() => {}); }
+    else if ((!mestre || el !== mestre.el) && Math.abs(el.currentTime - q.tempo) > 0.5 && !el.seeking) { el.currentTime = q.tempo; diag.pulos++; }
   }
 }
 const elsEfeito = new Map();
@@ -741,19 +748,38 @@ let relogio = null;
 function tocar() {
   if (!P.clips.length) return; desbloquear(); audioCtx();
   if (t >= durTotal - 0.05) t = 0;
-  tocando = true; relogio = { t, agora: performance.now() }; $('#bPlay').innerHTML = ico('pause');
+  tocando = true; relogio = { t, agora: performance.now(), parado: 0 }; $('#bPlay').innerHTML = ico('pause');
+  diag.quadros = 0; diag.inicio = performance.now(); diag.pulos = 0; diag.esperas = 0;
+  if (filaProxy.length) avisar('Ainda otimizando os vídeos. A prévia fica mais lisa quando terminar.', 3500);
+  sincronizar();
   requestAnimationFrame(laco);
 }
 function pausar() {
   if (!tocando) return; tocando = false; $('#bPlay').innerHTML = ico('play');
+  const dur = (performance.now() - diag.inicio) / 1000; if (dur > 1) { diag.ultimaFps = diag.quadros / dur; diag.ultimosPulos = diag.pulos; diag.ultimasEsperas = diag.esperas; }
   for (const el of todosEls()) if (!el.paused) el.pause();
   agendarQuadro(); ferramentas();
 }
 function laco() {
   if (!tocando) return;
-  t = relogio.t + (performance.now() - relogio.agora) / 1000;
+  const agora = performance.now();
+  let tt = relogio.t + (agora - relogio.agora) / 1000;
+  if (mestre) {
+    const { el, c } = mestre, fimMidia = (el.duration || 1e9) - 0.06;
+    const pronto = !el.paused && !el.seeking && el.readyState >= 3;
+    if (!pronto && !el.ended && el.currentTime < fimMidia && relogio.parado < 1.5) {
+      // o vídeo ainda está carregando: o relógio espera por ele, em vez de forçar um pulo
+      relogio.parado += (agora - relogio.agora) / 1000; tt = relogio.t; relogio.agora = agora; diag.esperas++;
+    } else if (pronto) {
+      const tv = c._s + (el.currentTime - c.in) / c.vel;
+      if (tv >= c._s - 0.05 && tv <= c._s + c._d + 0.05 && Math.abs(tv - tt) < 0.6) tt = Math.max(tv, relogio.t - 0.02);
+      relogio = { t: tt, agora, parado: 0 };
+    }
+  }
+  t = tt;
   if (t >= durTotal) { t = durTotal; pausar(); rolarPara(t); return; }
-  sincronizar(); compor(vctx, visor.width, visor.height, t, fontePrevia); rolarPara(t); atualizarTC();
+  sincronizar(); compor(vctx, visor.width, visor.height, t, fontePrevia); diag.quadros++;
+  if (diag.quadros % 2 === 0) { rolarPara(t); atualizarTC(); } // a linha do tempo anda a 30 quadros/s: sobra fôlego para o vídeo
   requestAnimationFrame(laco);
 }
 $('#bPlay').innerHTML = ico('play');
@@ -1682,6 +1708,7 @@ async function painelAjustes() {
     <div class="menuLista">
       <button data-a="tema">${ico(document.documentElement.dataset.tema === 'escuro' ? 'sol' : 'lua')}Modo ${document.documentElement.dataset.tema === 'escuro' ? 'claro' : 'escuro'}</button>
       <button data-a="atu">${ico('atualizar')}Atualizar o app</button>
+      <button data-a="diag">${ico('relogio')}Diagnóstico da prévia</button>
       ${adm ? `<button data-a="adm">${ico('escudo')}Administração${pend ? `<span class="badge">${pend}</span>` : ''}</button>` : ''}
       <button data-a="sair">${ico('sair')}Sair da conta</button>
     </div>
@@ -1689,10 +1716,23 @@ async function painelAjustes() {
   folha.querySelector('[data-a=tema]').onclick = () => { aplicarTema(document.documentElement.dataset.tema === 'escuro' ? 'claro' : 'escuro'); painelAjustes(); };
   folha.querySelector('[data-a=atu]').onclick = () => { if (window.porteiroAtualizar) window.porteiroAtualizar(); else location.reload(); };
   folha.querySelector('[data-a=sair]').onclick = () => { if (window.porteiroSair) window.porteiroSair(); };
+  folha.querySelector('[data-a=diag]').onclick = painelDiagnostico;
   const b = folha.querySelector('[data-a=adm]'); if (b) b.onclick = painelAdm;
 }
 $('#bAjustes1').style.position = 'relative';
 $('#bAjustes1').onclick = painelAjustes;
+$('#bAjustes2').onclick = () => { pausar(); painelAjustes(); };
+function painelDiagnostico() {
+  const vids = P ? P.midias.map(id => M.get(id)).filter(m => m && m.tipo === 'video') : [];
+  const linhas = vids.map(m => `<div class="adm-card" style="padding:7px 0"><div class="adm-info"><b>${esc(m.nome)}</b><div>${m.w}×${m.h} · ${fmt(m.dur, false)}</div><div>${m.proxy ? '✅ cópia leve pronta (' + (m.proxy.size / 1e6).toFixed(1).replace('.', ',') + ' MB)' : m.semProxy ? '⚠️ não deu para criar a cópia leve' : filaProxy.includes(m) ? '⏳ criando a cópia leve…' : (Math.min(m.w, m.h) <= 600 ? '— já é leve' : '⏳ na fila')}</div></div></div>`).join('');
+  const ua = navigator.userAgent.match(/(iPhone|iPad|Android|Mac OS X)[^;)]*/)?.[0] || navigator.platform;
+  abrirFolha('Diagnóstico da prévia', `<p class="dica">Tire um print desta tela e mande para quem cuida do app.</p>
+    <div class="lin"><label>Versão</label><span>${VERSAO}</span></div>
+    <div class="lin"><label>Aparelho</label><span style="font-size:13px">${esc(ua)}</span></div>
+    <div class="lin"><label>Prévia</label><span>${visor.width}×${visor.height}</span></div>
+    <div class="lin"><label>Última reprodução</label><span>${diag.ultimaFps == null ? 'toque o vídeo por alguns segundos e volte aqui' : `${diag.ultimaFps.toFixed(0)} quadros/s · ${diag.ultimosPulos} pulos · ${diag.ultimasEsperas} esperas`}</span></div>
+    ${P ? `<div class="lin"><label>Vídeos do projeto</label></div>${linhas || '<p class="dica">Nenhum vídeo neste projeto.</p>'}` : '<p class="dica">Abra um projeto para ver os vídeos.</p>'}`);
+}
 const SIT = { pendente: 'Aguardando', aprovado: 'Aprovado', bloqueado: 'Bloqueado' };
 async function painelAdm(filtro = 'pendente') {
   if (typeof filtro !== 'string') filtro = admLista.some(x => x.situacao === 'pendente') ? 'pendente' : 'todos';
